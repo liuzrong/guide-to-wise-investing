@@ -133,13 +133,13 @@ key-financials
 big-four-numbers
 investment-decision
 small-cap
-intellia-therapeutics-10.2b
+intellia-therapeutics-11b
 nano-x-imaging-1.1b
 unity-software-34.3b
 parrot-174.5m
 ambarella-3.5b
 aerovironment-2.5b
-surface-oncology-240.2m
+surface-oncology-251.4m
 ceo
 ceo-payment-relative-to-business-income
 ceo-analysis-reports
