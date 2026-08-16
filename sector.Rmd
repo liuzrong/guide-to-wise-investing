@@ -3,7 +3,7 @@
 ## PE ratio
 
 ```{r}
-industry = drive_get("Investment/Valuation") %>% read_sheet(sheet = "Industry valuation")
+industry = read_gsheet("Investment/Valuation", "Industry valuation")
 
 names(industry) %<>% str_replace_all("/ ", "/")
 
@@ -26,13 +26,11 @@ notNA_per = industry_per %>% group_by(`Industry Name`) %>% summarise(notNA = sum
 ```{r, fig.height = (notNA_per + 3)/4, fig.cap = "Current, trailing, and forward PE ratio by industry sector (note the x-axis is in log scale)"}
 industry_per %>%
   ggplot(mapping = aes(x = `Industry Name`, y = `PE ratio`)) +
-  geom_col(fill = brewer_pal("qual", 4)(2)[2], color = "black", width = 0.7) +
+  horizontal_bars() +
   geom_text(mapping = aes(y = `PE ratio` + diff(range(`PE ratio`, na.rm = T))/35, label = round(`PE ratio`)), hjust = 0, size = 8 / .pt) +
   scale_y_continuous(expand = c(0, 0, 0.25, 0), labels = make_readable) +
-  coord_flip() +
   labs(x = NULL, y = "PE ratio") +
-  facet_grid(cols = vars(Variable)) +
-  theme(axis.ticks.y = element_blank())
+  facet_grid(cols = vars(Variable))
 ```
 
 ## Expected growth rate
@@ -42,12 +40,9 @@ industry %>%
   arrange(`Expected growth - next 5 years`) %>%
   mutate(`Industry Name` = factor(`Industry Name`, levels = `Industry Name`)) %>%
   ggplot(mapping = aes(x = `Industry Name`, y = `Expected growth - next 5 years`)) +
-  geom_col(mapping = aes(fill = factor(sign(`Expected growth - next 5 years`), levels = c(-1, 1, 0))), color = "black", width = 0.7) +
+  horizontal_bars(`Expected growth - next 5 years`) +
   scale_y_continuous(labels = percent) +
-  scale_fill_brewer(type = "qual", palette = 4, guide = F) +
-  coord_flip() +
-  labs(x = NULL, y = "Expected growth rate (next 5 years)") +
-  theme(axis.ticks.y = element_blank())
+  labs(x = NULL, y = "Expected growth rate (next 5 years)")
 ```
 
 ## PEG ratio
@@ -58,17 +53,15 @@ industry %>%
   arrange(`PEG Ratio`) %>%
   mutate(`Industry Name` = factor(`Industry Name`, levels = `Industry Name`)) %>%
   ggplot(mapping = aes(x = `Industry Name`, y = `PEG Ratio`)) +
-  geom_col(fill = brewer_pal("qual", 4)(2)[2], color = "black", width = 0.7) +
+  horizontal_bars() +
   scale_y_continuous(expand = c(0, 0, 0.05, 0)) +
-  coord_flip() +
-  labs(x = NULL, y = "PEG ratio") +
-  theme(axis.ticks.y = element_blank())
+  labs(x = NULL, y = "PEG ratio")
 ```
 
 ## ROIC
 
 ```{r}
-industry2 = drive_get("Investment/Valuation") %>% read_sheet(sheet = "Industry MROIC")
+industry2 = read_gsheet("Investment/Valuation", "Industry MROIC")
 
 industry2 %<>% 
   filter(nchar(`Industry name`) > 0) %>%
@@ -83,10 +76,7 @@ industry2 %>%
   arrange(`Return on Capital`) %>%
   mutate(`Industry name` = factor(`Industry name`, levels = `Industry name`)) %>%
   ggplot(mapping = aes(x = `Industry name`, y = `Return on Capital`)) +
-  geom_col(mapping = aes(fill = factor(sign(`Return on Capital`), levels = c(-1, 1, 0))), color = "black", width = 0.7) +
+  horizontal_bars(`Return on Capital`) +
   scale_y_continuous(labels = percent) +
-  scale_fill_brewer(type = "qual", palette = 4, guide = F) +
-  coord_flip() +
-  labs(x = NULL, y = "ROIC") +
-  theme(axis.ticks.y = element_blank())
+  labs(x = NULL, y = "ROIC")
 ```

@@ -4,61 +4,18 @@
 
 ```{r}
 if (thishour == 0) {
-  download.file("https://api.worldbank.org/v2/en/indicator/CM.MKT.LCAP.CD?downloadformat=csv", destfile = "marketcap.zip", mode = "wb")
-  unzip("marketcap.zip", overwrite = T, exdir = "marketcap")
-  
-  tryCatch(
-    {
-      download.file("https://api.worldbank.org/v2/en/indicator/NY.GDP.MKTP.CD?downloadformat=csv", destfile = "gdp.zip", mode = "wb")
-    },
-    error = function(cond) {
-      message(cond)
-      return(NULL)
-    })
-  unzip("gdp.zip", overwrite = T, exdir = "gdp")
+  download_worldbank("CM.MKT.LCAP.CD", "marketcap")
+  download_worldbank("NY.GDP.MKTP.CD", "gdp")
 }
 ```
 
 ```{r}
-gdp_ranking = read_html("https://www.worldometers.info/gdp/gdp-by-country/", which = 1, header = T) %>% pull(Country)
+gdp_ranking = read_html("https://www.worldometers.info/gdp/gdp-by-country/", which = 1, header = T) %>% 
+  pull(Country) %>% 
+  rename_worldometer_country
 
-marketcap_csv = unzip("marketcap.zip", list = T) %>% pull(Name) %>% str_subset("^(?!Metadata)")
-marketcap = read_csv(file.path("marketcap", marketcap_csv), skip = 4, col_names = T, trim_ws = T)
-
-rename_country1 = function(x) {
-  mapping = c("Czech Republic (Czechia)" = "Czech",
-              "Côte d'Ivoire" = "Cote d'Ivoire")
-  
-  ifelse(x %in% names(mapping), mapping[x], x)
-}
-
-rename_country2 = function(x) {
-  mapping = c("Russian Federation" = "Russia",
-              "Korea, Rep." = "South Korea",
-              "Korea, Dem. People's Rep." = "North Korea",
-              "Iran, Islamic Rep." = "Iran",
-              "Hong Kong SAR, China" = "Hong Kong",
-              "Egypt, Arab Rep." = "Egypt",
-              "Czech Republic" = "Czech",
-              "Slovak Republic" = "Slovakia",
-              "Macao SAR, China" = "Macao",
-              "Congo, Dem. Rep." = "DR Congo",
-              "Congo, Rep." = "Congo",
-              "Yemen, Rep." = "Yemen",
-              "Lao PDR" = "Laos",
-              "Bahamas, The" = "Bahamas",
-              "Brunei Darussalam" = "Brunei")
-  
-  ifelse(x %in% names(mapping), mapping[x], x)
-}
-
-gdp_ranking %<>% rename_country1
-
-marketcap %<>% 
-  mutate(`Country Name` = rename_country2(`Country Name`)) %>% 
-  select(-c(`Country Code`, `Indicator Name`, `Indicator Code`)) %>%
-  pivot_longer(-`Country Name`, names_to = "Year", values_to = "Marketcap") %>%
-  mutate(Year = as.numeric(Year)) %>%
+marketcap = read_worldbank("marketcap", "Marketcap") %>%
+  mutate(`Country Name` = rename_worldbank_country(`Country Name`)) %>%
   filter(`Country Name` %in% gdp_ranking)
 ```
 
@@ -139,25 +96,18 @@ marketcap %<>% mutate(`Country Name` = factor(`Country Name`, levels = country_l
 ```{r, fig.height = (nrow(marketcap)/length(notNA_year) + 2)/4, fig.cap = str_c("Market capitalization of listed domestic companies across ", length(country_level), " major markets (approximate proportions of the global market capitalization are shown on the right side of each bar)")}
 marketcap %>% 
   ggplot(mapping = aes(x = `Country Name`, y = Marketcap/1e12)) +
-  geom_col(fill = brewer_pal("qual", 4)(2)[2], color = "black", width = 0.7) +
+  horizontal_bars() +
   geom_text(mapping = aes(y = Marketcap/1e12 + diff(range(Marketcap/1e12, na.rm = T))/35, label = Proportion), hjust = 0, size = 8 / .pt) + 
   scale_y_continuous(expand = c(0, 0, 0.23, 0)) +
-  coord_flip() +
   labs(x = NULL, y = "Market capitalization ($trillion)") +
-  theme(axis.ticks.y = element_blank()) +
   facet_grid(cols = vars(Year), scales = "free_x")
 ```
 
 ## GDP and market capitalization[^1]
 
 ```{r}
-gdp_csv = unzip("gdp.zip", list = T) %>% pull(Name) %>% str_subset("^(?!Metadata)")
-gdp = read_csv(file.path("gdp", gdp_csv), skip = 4, col_names = T, trim_ws = T)
-
-gdp %<>% mutate(`Country Name` = rename_country2(`Country Name`)) %>%
-  select(-c(`Country Code`, `Indicator Name`, `Indicator Code`)) %>% 
-  pivot_longer(-`Country Name`, names_to = "Year", values_to = "GDP") %>%
-  mutate(Year = as.numeric(Year)) %>%
+gdp = read_worldbank("gdp", "GDP") %>%
+  mutate(`Country Name` = rename_worldbank_country(`Country Name`)) %>%
   filter(Year >= (thisyear - 5) & `Country Name` %in% gdp_ranking)
 
 country_level_rev = rev(intersect(country_level, gdp$`Country Name`))
@@ -282,11 +232,9 @@ All %<>%
 ```{r, fig.height = (nrow(All) + 2)/4, fig.cap = str_c("Market valuation for ", nrow(All), " major countries")}
 f1 = All %>% 
   ggplot(mapping = aes(x = Country, y = `GDP ($Trillion)`)) +
-  geom_col(fill = brewer_pal("qual", 4)(2)[2], color = "black", width = 0.7) +
+  horizontal_bars() +
   scale_y_continuous(expand = c(0, 0, 0.05, 0)) +
-  coord_flip() +
-  labs(x = NULL, y = "GDP ($trillion)") +
-  theme(axis.ticks.y = element_blank())
+  labs(x = NULL, y = "GDP ($trillion)")
 
 f2 = All %>% 
   ggplot(mapping = aes(x = Country, y = `Total Market/GDP Ratio`)) +
@@ -325,32 +273,17 @@ Project %>% ggplot(mapping = aes(x = Country, y = `Projected Annual Return`)) +
                     xmin = cutoff, xmax = cutoff) +
   annotation_custom(textGrob("Emerging market", x = unit(0.95, "npc"), hjust = 1, vjust = -2, gp = gpar(fontface = "bold", fontfamily = "Lato")),
                     xmin = -Inf, xmax = -Inf) +
-  geom_col(mapping = aes(fill = factor(sign(`Projected Annual Return`), levels = c(-1, 1, 0))), color = "black", width = 0.7) +
+  horizontal_bars(`Projected Annual Return`) +
   scale_y_continuous(breaks = pretty_breaks(), labels = percent) +
-  scale_fill_brewer(type = "qual", palette = 4, guide = F) +
-  coord_flip() +
-  labs(x = NULL, y = "Projected annual return") +
-  theme(axis.ticks.y = element_blank())
+  labs(x = NULL, y = "Projected annual return")
 ```
 
 ## U.S. stock market valuation
 
 ```{r}
-Shiller = read_html("https://www.multpl.com/shiller-pe/table/by-month", which = 1, header = T) %>% 
-  rename(date = Date,
-         price = "\n\nValue\n\n\n\nValue\n") %>%
-  mutate(date = as_date(date, format = "%b %e, %Y"),
-         price = str_replace(price, "\\n\\nestimate", "") %>% as.numeric) %>%
-  filter(date >= as_date(fiftyyearsago) - 30) %>%
-  arrange(date)
+Shiller = read_multpl("https://www.multpl.com/shiller-pe/table/by-month", from = as_date(fiftyyearsago) - 30)
 
-SP500PER = read_html("https://www.multpl.com/s-p-500-pe-ratio/table/by-month", which = 1, header = T) %>% 
-  rename(date = Date,
-         price = "\n\nValue\n\n\n\nValue\n") %>%
-  mutate(date = as_date(date, format = "%b %e, %Y"),
-         price = str_replace(price, "\\n\\nestimate", "") %>% as.numeric) %>%
-  filter(date >= as_date(fiftyyearsago) - 30) %>%
-  arrange(date)
+SP500PER = read_multpl("https://www.multpl.com/s-p-500-pe-ratio/table/by-month", from = as_date(fiftyyearsago) - 30)
 
 GDP = tq_get("GDP", get = "economic.data", from = as_date(fiftyyearsago) - 30) %>% 
   filter(!is.na(price)) %>%

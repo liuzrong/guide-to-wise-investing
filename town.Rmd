@@ -20,9 +20,8 @@ tibble(Moat = c("Strong brand",
                    "![](images/CN_Railway.png){height=80px} ![](images/Norfolk_Southern.png){height=80px}",
                    "![](images/Pfizer.png){height=80px} ![](images/Roche.png){height=80px} ![](images/Janssen.png){height=80px}",
                    "![](images/Costco.png){height=80px} ![](images/Amazon.png){height=80px}")) %>% 
-  kbl(escape = F, col.names = colnames(.), caption = "Five and a half moats that determine the durable competitive advantage of a business with nice examples") %>%
-  kable_styling(bootstrap_options = c("striped", "hover", "condensed", "responsive"),
-                full_width = F, position = "left")
+  styled_table(caption = "Five and a half moats that determine the durable competitive advantage of a business with nice examples", 
+               col_names = colnames(.))
 ```
 
 ## Big four numbers {#bigfour}
