@@ -3,7 +3,8 @@
 ## PE ratio
 
 ```{r}
-industry = drive_get("Investment/Valuation") %>% read_sheet(sheet = "Industry valuation")
+industry = drive_get("Investment/Valuation") %>% read_sheet(sheet = "Industry valuation") %>% 
+  require_data("the Industry valuation sheet")
 
 names(industry) %<>% str_replace_all("/ ", "/")
 
@@ -68,7 +69,8 @@ industry %>%
 ## ROIC
 
 ```{r}
-industry2 = drive_get("Investment/Valuation") %>% read_sheet(sheet = "Industry MROIC")
+industry2 = drive_get("Investment/Valuation") %>% read_sheet(sheet = "Industry MROIC") %>% 
+  require_data("the Industry MROIC sheet")
 
 industry2 %<>% 
   filter(nchar(`Industry name`) > 0) %>%

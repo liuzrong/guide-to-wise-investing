@@ -25,7 +25,7 @@ if (thishour == 0) {
                   "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
                   "&csv=1")
       
-      download.file(URL, str_c("OS_", x, ".csv"))
+      download_csv(URL, str_c("OS_", x, ".csv"))
       
       URL = str_c("https://gs.statcounter.com/", "browser-market-share/", 
                   str_to_lower(x), "/worldwide/chart.php?device=", x, "&device_hidden=", str_to_lower(x),
@@ -34,7 +34,7 @@ if (thishour == 0) {
                   "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
                   "&csv=1")
       
-      download.file(URL, str_c("Browser_", x, ".csv"))
+      download_csv(URL, str_c("Browser_", x, ".csv"))
       
       URL = str_c("https://gs.statcounter.com/", "search-engine-market-share/", 
                   str_to_lower(x), "/worldwide/chart.php?device=", x, "&device_hidden=", str_to_lower(x), 
@@ -43,7 +43,7 @@ if (thishour == 0) {
                   "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
                   "&csv=1")
       
-      download.file(URL, str_c("Search_", x, ".csv"))
+      download_csv(URL, str_c("Search_", x, ".csv"))
       
       URL = str_c("https://gs.statcounter.com/", "social-media-stats/", 
                   str_to_lower(x), "/worldwide/chart.php?device=", x, "&device_hidden=", str_to_lower(x),
@@ -52,7 +52,7 @@ if (thishour == 0) {
                   "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
                   "&csv=1")
       
-      download.file(URL, str_c("SNS_", x, ".csv"))
+      download_csv(URL, str_c("SNS_", x, ".csv"))
    }
    
    machine = c("Mobile", "Tablet", "Console")
@@ -65,16 +65,21 @@ if (thishour == 0) {
                   "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
                   "&csv=1")
       
-      download.file(URL, str_c("Device_", x, ".csv"))
+      download_csv(URL, str_c("Device_", x, ".csv"))
    }
 }
 
 read_stat = function(machine, category) {
    machine %>%
       map_dfr(~{
-         mutate(read_csv(str_c(category, "_", ., ".csv"), col_names = T), Machine = .) %>%
+         csv = str_c(category, "_", ., ".csv")
+         
+         if (!file.exists(csv)) abort_build("Missing ", category, " market share data for ", ., " (", csv, ")")
+         
+         mutate(read_csv(csv, col_names = T), Machine = .) %>%
             pivot_longer(cols = -c(Machine, Date), names_to = category, values_to = "Share")
       }) %>%
+      require_data(str_c(category, " market share")) %>%
       mutate(Date = as_date(str_c(Date, "-01")), Share = Share / 100) %>%
       relocate(Machine)
 }

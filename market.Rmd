@@ -3,26 +3,22 @@
 ## Market capitalization[^1]
 
 ```{r}
-if (thishour == 0) {
-  download.file("https://api.worldbank.org/v2/en/indicator/CM.MKT.LCAP.CD?downloadformat=csv", destfile = "marketcap.zip", mode = "wb")
-  unzip("marketcap.zip", overwrite = T, exdir = "marketcap")
-  
-  tryCatch(
-    {
-      download.file("https://api.worldbank.org/v2/en/indicator/NY.GDP.MKTP.CD?downloadformat=csv", destfile = "gdp.zip", mode = "wb")
-    },
-    error = function(cond) {
-      message(cond)
-      return(NULL)
-    })
-  unzip("gdp.zip", overwrite = T, exdir = "gdp")
+if (thishour == 0 | !file.exists("marketcap.zip")) {
+  download_zip("https://api.worldbank.org/v2/en/indicator/CM.MKT.LCAP.CD?downloadformat=csv", destfile = "marketcap.zip", exdir = "marketcap")
+}
+
+if (thishour == 0 | !file.exists("gdp.zip")) {
+  download_zip("https://api.worldbank.org/v2/en/indicator/NY.GDP.MKTP.CD?downloadformat=csv", destfile = "gdp.zip", exdir = "gdp")
 }
 ```
 
 ```{r}
-gdp_ranking = read_html("https://www.worldometers.info/gdp/gdp-by-country/", which = 1, header = T) %>% pull(Country)
+gdp_ranking = read_html("https://www.worldometers.info/gdp/gdp-by-country/", which = 1, header = T) %>% 
+  pull(Country) %>% 
+  require_data("GDP ranking from worldometers.info")
 
-marketcap_csv = unzip("marketcap.zip", list = T) %>% pull(Name) %>% str_subset("^(?!Metadata)")
+marketcap_csv = unzip("marketcap.zip", list = T) %>% pull(Name) %>% str_subset("^(?!Metadata)") %>% 
+  require_data("market capitalization data in marketcap.zip")
 marketcap = read_csv(file.path("marketcap", marketcap_csv), skip = 4, col_names = T, trim_ws = T)
 
 rename_country1 = function(x) {
@@ -151,7 +147,8 @@ marketcap %>%
 ## GDP and market capitalization[^1]
 
 ```{r}
-gdp_csv = unzip("gdp.zip", list = T) %>% pull(Name) %>% str_subset("^(?!Metadata)")
+gdp_csv = unzip("gdp.zip", list = T) %>% pull(Name) %>% str_subset("^(?!Metadata)") %>% 
+  require_data("GDP data in gdp.zip")
 gdp = read_csv(file.path("gdp", gdp_csv), skip = 4, col_names = T, trim_ws = T)
 
 gdp %<>% mutate(`Country Name` = rename_country2(`Country Name`)) %>%
@@ -353,6 +350,7 @@ SP500PER = read_html("https://www.multpl.com/s-p-500-pe-ratio/table/by-month", w
   arrange(date)
 
 GDP = tq_get("GDP", get = "economic.data", from = as_date(fiftyyearsago) - 30) %>% 
+  require_symbol_data("GDP", "U.S. GDP from FRED") %>% 
   filter(!is.na(price)) %>%
   mutate(year = format(date, "%Y") %>% as.numeric,
          month = format(date, "%m") %>% as.numeric) %>%
@@ -360,6 +358,7 @@ GDP = tq_get("GDP", get = "economic.data", from = as_date(fiftyyearsago) - 30) %
   select(-c(date, symbol))
 
 Wilshire5000 = tq_get("WILL5000PRFC", get = "economic.data", from = as_date(fiftyyearsago) - 30) %>% 
+  require_symbol_data("WILL5000PRFC", "Wilshire 5000 index from FRED") %>% 
   filter(!is.na(price)) %>%
   mutate(year = format(date, "%Y") %>% as.numeric,
          month = format(date, "%m") %>% as.numeric,
