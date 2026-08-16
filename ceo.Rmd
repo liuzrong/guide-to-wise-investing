@@ -94,6 +94,7 @@ as_ggplot(gt)
 
 ```{r}
 read_html("https://en.wikipedia.org/wiki/Ran_Poliakine", which = 1, header = T, trim = T) %>%
+  mutate(across(everything(), ~escape_html(as.character(.)))) %>%
   column_to_rownames("V1") %>%
   t %>%
   as_tibble %>%
