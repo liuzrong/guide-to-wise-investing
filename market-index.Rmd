@@ -23,7 +23,8 @@ ticker = tribble(
   "AAAETF", "QLTA",
   "Tnoteyield", "^TNX")
 
-index_2yr = tq_get(ticker$symbol, get = "stock.prices", from = twoyearsago)
+index_2yr = tq_get(ticker$symbol, get = "stock.prices", from = twoyearsago) %>% 
+  require_symbol_data(ticker$symbol, "2-year index prices")
 
 index_2yr %<>% left_join(ticker)
 
@@ -149,7 +150,8 @@ ticker = tribble(
   "AAAyield", "DAAA",
   "USDKRW", "DEXKOUS")
 
-index_30yr = tq_get(ticker$symbol, get = "economic.data", from = as_date(thirtyyearsago) - 30)
+index_30yr = tq_get(ticker$symbol, get = "economic.data", from = as_date(thirtyyearsago) - 30) %>% 
+  require_symbol_data(ticker$symbol, "30-year economic data")
 
 index_30yr %<>% left_join(ticker) %>% select(-symbol)
 
@@ -161,7 +163,8 @@ ticker = tribble(
   "AAAETF", "QLTA"
 )
 
-index_30yr_yahoo = tq_get(ticker$symbol, get = "stock.prices", from = as_date(thirtyyearsago) - 30)
+index_30yr_yahoo = tq_get(ticker$symbol, get = "stock.prices", from = as_date(thirtyyearsago) - 30) %>% 
+  require_symbol_data(ticker$symbol, "30-year index prices")
 
 index_30yr_yahoo %<>% 
   left_join(ticker) %>%

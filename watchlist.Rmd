@@ -181,6 +181,10 @@ exchange = getQuote(str_c("USD", company_plot$Currency, "=X"), src = "yahoo") %>
   select(Currency, Last) %>%
   rename(Exchange = Last)
 
+if (any(is.na(exchange$Exchange))) {
+  report_issue("Missing USD exchange rate for: ", str_c(exchange$Currency[is.na(exchange$Exchange)], collapse = ", "))
+}
+
 company_plot %<>% 
   left_join(exchange) %>%
   mutate(Name = as.character(Name), 

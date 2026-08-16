@@ -5,7 +5,8 @@
 ```{r}
 yahoo_to_name = function(Yahoo) company$Name[match(Yahoo, company$Yahoo)]
 
-price_data = tq_get(company$Yahoo, get = "stock.prices", from = twoyearsago)
+price_data = tq_get(company$Yahoo, get = "stock.prices", from = twoyearsago) %>% 
+  require_symbol_data(company$Yahoo, "stock prices")
 
 sufficient_data = price_data %>% count(symbol) %>% filter(n >= 30) %>% pull(symbol) %>% unique
 

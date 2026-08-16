@@ -46,38 +46,49 @@ if (!"BiocManager" %in% installed.packages()) {
 
 library(pacman)
 
-p_load(bookdown,
-       ComplexHeatmap,
-       cowplot,
-       DT,
-       facetscales,
-       furrr,
-       ggpubr,
-       googledrive,
-       googlesheets4,
-       grid,
-       gridExtra,
-       htmltools,
-       httr,
-       kableExtra,
-       knitr,
-       labeling,
-       lubridate,
-       magrittr,
-       measurements,
-       paleotree,
-       pander,
-       plotly,
-       quantmod,
-       RColorBrewer,
-       rlist,
-       rvest,
-       scales,
-       stringi,
-       tidyquant,
-       tidyverse,
-       XML,
-       yfinance)
+required_package = c("bookdown",
+                     "ComplexHeatmap",
+                     "cowplot",
+                     "DT",
+                     "facetscales",
+                     "furrr",
+                     "ggpubr",
+                     "googledrive",
+                     "googlesheets4",
+                     "grid",
+                     "gridExtra",
+                     "htmltools",
+                     "httr",
+                     "kableExtra",
+                     "knitr",
+                     "labeling",
+                     "lubridate",
+                     "magrittr",
+                     "measurements",
+                     "paleotree",
+                     "pander",
+                     "plotly",
+                     "quantmod",
+                     "RColorBrewer",
+                     "rlist",
+                     "rvest",
+                     "scales",
+                     "stringi",
+                     "tidyquant",
+                     "tidyverse",
+                     "XML",
+                     "yfinance")
+
+p_load(char = required_package)
+
+# p_load only warns when a package cannot be installed or attached, which would
+# otherwise surface much later as an unrelated "object not found" error.
+unavailable_package = setdiff(required_package, .packages())
+
+if (length(unavailable_package) > 0) {
+  stop(paste("The following required packages could not be loaded:", paste(unavailable_package, collapse = ", ")),
+       call. = FALSE)
+}
 
 options(bitmapType = "cairo")
 
@@ -105,8 +116,106 @@ update_geom_defaults(geom = "text", new = list(family = "Lato"))
 ```
 
 ```{r}
+# Build failures must be visible even though message/warning output is excluded
+# from the rendered book, so diagnostics are written straight to stderr.
+report_issue = function(...) {
+  cat(str_c("[", strftime(Sys.time(), "%Y-%m-%d %H:%M:%S"), "] ", str_c(..., collapse = ""), "\n"), file = stderr())
+  flush(stderr())
+}
+
+abort_build = function(...) {
+  report_issue("ERROR: ", ...)
+  stop(str_c(..., collapse = ""), call. = F)
+}
+
+has_no_row = function(x) {
+  if (is.data.frame(x)) nrow(x) == 0
+  else length(x) == 0
+}
+
+# Empty data silently propagates into empty tables and plots, so every fetched
+# object is checked before it is used.
+require_data = function(x, description) {
+  if (is.null(x) || has_no_row(x)) abort_build("No data available for ", description)
+  x
+}
+
+# tq_get and getQuote only emit a warning and drop or NA-fill the symbols they
+# fail to retrieve, so missing symbols are reported explicitly.
+require_symbol_data = function(data, requested, description) {
+  require_data(data, description)
+  
+  retrieved = data %>% filter(if_any(where(is.numeric), ~!is.na(.))) %>% pull(symbol) %>% unique
+  
+  absent = setdiff(requested, retrieved)
+  
+  if (length(absent) == length(requested)) {
+    abort_build("No ", description, " could be retrieved for any of the ", length(requested), " requested symbols")
+  }
+  
+  if (length(absent) > 0) {
+    report_issue("No ", description, " retrieved for ", length(absent), " of ", length(requested), 
+                 " requested symbols: ", str_c(absent, collapse = ", "))
+  }
+  
+  data
+}
+
 read_html = function(url, which = integer(), header = T, trim = T) {
-  readHTMLTable(rawToChar(GET(url)$content), which = which, header = header, trim = trim)
+  response = tryCatch(GET(url),
+                      error = function(e) abort_build("Request to ", url, " failed: ", conditionMessage(e)))
+  
+  if (http_error(response)) abort_build("Request to ", url, " returned HTTP ", status_code(response))
+  
+  tables = tryCatch(readHTMLTable(rawToChar(content(response, as = "raw")), which = which, header = header, trim = trim),
+                    error = function(e) abort_build("Could not extract the HTML table matching which = ", str_c(which, collapse = ", "), 
+                                                    " from ", url, ": ", conditionMessage(e)))
+  
+  if (is.null(tables) || (is.list(tables) && !is.data.frame(tables) && length(tables) == 0)) {
+    abort_build("No HTML table matching which = ", str_c(which, collapse = ", "), " was found at ", url)
+  }
+  
+  tables
+}
+
+download_file = function(url, destfile, mode = "wb") {
+  status = tryCatch(download.file(url, destfile = destfile, mode = mode),
+                    error = function(e) abort_build("Download of ", url, " failed: ", conditionMessage(e)))
+  
+  if (!identical(as.integer(status), 0L)) abort_build("Download of ", url, " failed with status ", status)
+  
+  if (!file.exists(destfile) || file.size(destfile) == 0) {
+    abort_build("Download of ", url, " produced no data in ", destfile)
+  }
+  
+  invisible(destfile)
+}
+
+# A server error page saved as a CSV or a zip is only detected when the
+# downloaded file is opened, so downloads are validated at the point of fetch.
+download_zip = function(url, destfile, exdir) {
+  download_file(url, destfile)
+  
+  entry = tryCatch(unzip(destfile, list = T),
+                   error = function(e) abort_build("File downloaded from ", url, " is not a valid zip archive: ", conditionMessage(e)))
+  
+  require_data(entry, str_c("zip archive downloaded from ", url))
+  
+  unzip(destfile, overwrite = T, exdir = exdir)
+  
+  invisible(entry$Name)
+}
+
+download_csv = function(url, destfile) {
+  download_file(url, destfile)
+  
+  first_line = readLines(destfile, n = 1, warn = F)
+  
+  if (length(first_line) == 0 || str_detect(first_line, regex("^\\s*<", ignore_case = T))) {
+    abort_build("File downloaded from ", url, " is not a CSV file")
+  }
+  
+  invisible(destfile)
 }
 
 my_datatable = function(tbl, paging = F, pageLength = 5, scrollY = unit(700, "lines"), caption = NULL) {
