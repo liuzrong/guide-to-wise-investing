@@ -29,11 +29,11 @@ if (!"remotes" %in% installed.packages()) {
 library(remotes)
 
 if (!"facetscales" %in% installed.packages()) {
-  install_github("zeehio/facetscales")
+  install_github("zeehio/facetscales", ref = "182b0de4a94824a4a08fd31b7df4e5d631862dbc")
 }
 
 if (!"yfinance" %in% installed.packages()) {
-  install_github("ljupch0/yfinance")
+  install_github("ljupch0/yfinance", ref = "996eaf00478b5b3876fdc1e20a4eaefaa40dfb58")
 }
 
 if (!"pacman" %in% installed.packages()) {
@@ -106,7 +106,20 @@ update_geom_defaults(geom = "text", new = list(family = "Lato"))
 
 ```{r}
 read_html = function(url, which = integer(), header = T, trim = T) {
-  readHTMLTable(rawToChar(GET(url)$content), which = which, header = header, trim = trim)
+  if (!str_detect(url, "^https://")) {
+    stop(str_c("Refusing to fetch a non-HTTPS URL: ", url))
+  }
+  
+  response = GET(url)
+  stop_for_status(response)
+  
+  readHTMLTable(content(response, as = "text", encoding = "UTF-8"), which = which, header = header, trim = trim)
+}
+
+# Escape HTML in externally scraped text so that it cannot inject markup into
+# tables rendered with escape = F.
+escape_html = function(x) {
+  str_replace_all(x, c("&" = "&amp;", "<" = "&lt;", ">" = "&gt;", "\"" = "&quot;", "'" = "&#39;"))
 }
 
 my_datatable = function(tbl, paging = F, pageLength = 5, scrollY = unit(700, "lines"), caption = NULL) {

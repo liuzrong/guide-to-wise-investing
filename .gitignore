@@ -2,3 +2,13 @@
 .Rhistory
 .RData
 .Ruserdata
+
+# Credentials and OAuth token caches (googledrive/googlesheets4, httr)
+.Renviron
+.env
+.httr-oauth
+.secrets/
+gargle-oauth/
+*_secret*.json
+client_secret*.json
+service-account*.json
