@@ -37,34 +37,6 @@ index_2yr %<>%
                           high < close ~ close, 
                           T ~ high)) %>%
   filter(!is.na(close))
-
-index_plot = function(indexdata, title, from, ribbon = F) {
-  if (ribbon) {
-    g = indexdata %>% 
-      ggplot(mapping = aes(x = date, y = close)) + 
-      geom_ribbon(mapping = aes(ymin = low, ymax = high), fill = line_color[1], alpha = 0.4) +
-      geom_line(color = line_color[1]) +
-      geom_point(data = indexdata %>% filter(date == max(date, na.rm = T)), color = line_color[2]) +
-      scale_x_date(expand = c(0, 0)) +
-      coord_cartesian(xlim = c(from, today())) +
-      labs(x = "Date", y = title)
-  } 
-  
-  else {
-    g = indexdata %>%
-      ggplot(mapping = aes(x = date, y = price)) + 
-      geom_line(color = line_color[1]) +
-      geom_point(data = indexdata %>% filter(date == max(date, na.rm = T)), color = line_color[2]) +
-      scale_x_date(expand = c(0, 0)) +
-      coord_cartesian(xlim = c(from, today())) +
-      labs(x = "Date", y = title)
-  }
-  
-  g = ggplot_gtable(ggplot_build(g))
-  g$layout$clip[g$layout$name == "panel"] = "off"
-
-  ggdraw(g)
-}
 ```
 
 ```{r, fig.height = 8/2.5, fig.cap = "South Korea/U.S. Foreign Exchange Rate"}
@@ -257,33 +229,13 @@ index_30yr_cross = index_30yr_daily %>%
 ```
 
 ```{r}
-index_dailycor = index_30yr_daily %>%
-  mutate(interval = cut(date, 30)) %>%
-  group_by(interval) %>%
-  group_map(~pairwise_cor(select(., -date)) %>% list %>% setNames(as.character(unlist(.y)))) %>%
-  flatten %>%
-  reverseList
+index_dailycor = interval_cor(index_30yr_daily)
 
-index_monthlycor = index_30yr_monthly %>%
-  mutate(interval = cut(date, 30)) %>%
-  group_by(interval) %>%
-  group_map(~pairwise_cor(select(., -date)) %>% list %>% setNames(as.character(unlist(.y)))) %>%
-  flatten %>%
-  reverseList
+index_monthlycor = interval_cor(index_30yr_monthly)
 
-index_crosscor = index_30yr_cross %>%
-  mutate(interval = cut(date, 30)) %>%
-  group_by(interval) %>%
-  group_map(~pairwise_cor(select(., all_of(names(select(index_30yr_daily, -date)))),
-                          select(., all_of(names(select(index_30yr_monthly, -date))))) %>% 
-              list %>% 
-              setNames(as.character(unlist(.y)))) %>%
-  flatten %>%
-  reverseList
-
-index_dailycor = weighted_mean(index_dailycor)
-index_monthlycor = weighted_mean(index_monthlycor)
-index_crosscor = weighted_mean(index_crosscor)
+index_crosscor = interval_cor(index_30yr_cross, 
+                              x = setdiff(names(index_30yr_daily), "date"), 
+                              y = setdiff(names(index_30yr_monthly), "date"))
 ```
 
 ```{r}

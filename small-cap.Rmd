@@ -27,13 +27,6 @@ make_wikitable = function(name, which = 1) {
     filter(!is.na(Val))
 }
 
-display_wikitable = function(wikitable, caption) {
-  wikitable %>%
-    kbl(escape = F, col.names = NULL, caption = caption) %>%
-    kable_styling(bootstrap_options = c("striped", "hover", "condensed", "responsive"),
-                  full_width = F, position = "left")
-}
-
 image_link = function(image_file, url, ...) {
   a(href = url, img(src = image_file, ...))
 }
@@ -48,7 +41,7 @@ image_link(image_file = "images/Intellia_Therapeutics.png", url = "https://www.i
 
 wikitable = "Intellia_Therapeutics" %>% make_wikitable(1) 
 
-wikitable %>% display_wikitable("Intellia Therapeutics")
+wikitable %>% styled_table(caption = "Intellia Therapeutics")
 ```
 
 ## Nano-X Imaging (`r marketcap %>% filter(Name_trimmed == "Nano-X Imaging") %>% pull(Marketcap_USD) %>% make_readable %>% str_c(" $")`)
@@ -69,7 +62,7 @@ wikitable$Val[wikitable$Var == "Subsidiaries"] %<>%
                     "(.+)delta<br>DNA" = "\\1<br>deltaDNA",
                     "deltaDNA(.+)" = "deltaDNA<br>\\1"))
 
-wikitable %>% display_wikitable("Unity Software")
+wikitable %>% styled_table(caption = "Unity Software")
 ```
 
 ## Parrot (`r marketcap %>% filter(Name_trimmed == "Parrot") %>% pull(Marketcap_USD) %>% make_readable %>% str_c(" $")`)
@@ -82,7 +75,7 @@ wikitable = "Parrot_SA" %>% make_wikitable(7)
 wikitable$Val[wikitable$Var == "Subsidiaries"] %<>% 
   str_replace_all(c("sense<br>Fly" = "senseFly"))
 
-wikitable %>% display_wikitable("Parrot")
+wikitable %>% styled_table(caption = "Parrot")
 ```
 
 ## Ambarella (`r marketcap %>% filter(Name_trimmed == "Ambarella") %>% pull(Marketcap_USD) %>% make_readable %>% str_c(" $")`)
@@ -92,7 +85,7 @@ image_link(image_file = "images/Ambarella.png", url = "https://www.ambarella.com
 
 wikitable = "Ambarella_Inc." %>% make_wikitable(2)
 
-wikitable %>% display_wikitable("Ambarella")
+wikitable %>% styled_table(caption = "Ambarella")
 ```
 
 ## AeroVironment (`r marketcap %>% filter(Name_trimmed == "AeroVironment") %>% pull(Marketcap_USD) %>% make_readable %>% str_c(" $")`)
@@ -102,7 +95,7 @@ image_link(image_file = "images/Aerovironment.png", url = "https://www.avinc.com
 
 wikitable = "AeroVironment" %>% make_wikitable(1)
 
-wikitable %>% display_wikitable("AeroVironment")
+wikitable %>% styled_table(caption = "AeroVironment")
 ```
 
 ## Surface Oncology (`r marketcap %>% filter(Name_trimmed == "Surface Oncology") %>% pull(Marketcap_USD) %>% make_readable %>% str_c(" $")`)

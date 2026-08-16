@@ -5,18 +5,7 @@
 ```{r}
 country_ranking = read_html("https://www.worldometers.info/gdp/gdp-by-country/", which = 1, header = T) %>% pull(Country) %>% .[1:15]
 
-gdp = read_csv(file.path("gdp", gdp_csv), skip = 4, col_names = T, trim_ws = T)
-
-gdp %<>% mutate(`Country Name` = str_replace_all(`Country Name`, c("Russian Federation" = "Russia",
-                                                                   "Korea, Rep." = "South Korea",
-                                                                   "Korea, Dem. People's Rep." = "North Korea"))) %>%
-  select(-c(`Country Code`, `Indicator Name`, `Indicator Code`)) %>% 
-  pivot_longer(-`Country Name`, names_to = "Year", values_to = "GDP ($Trillion)") %>%
-  mutate(Year = as.numeric(Year),
-         `GDP ($Trillion)` = `GDP ($Trillion)`/1e12) %>%
-  filter(!is.na(`GDP ($Trillion)`) & Year >= (thisyear - 30) & `Country Name` %in% country_ranking) %>%
-  mutate(`Country Name` = factor(`Country Name`, levels = country_ranking)) %>%
-  rename(Country = "Country Name")
+gdp = worldbank_indicator("gdp", "GDP ($Trillion)", country_ranking, scale = 1e12)
 ```
 
 ```{r, fig.width = 7, fig.height = 6, fig.cap = str_c("GDP over the last 30 years of ", length(unique(gdp$Country)), " major countries")}
@@ -29,36 +18,20 @@ g = gdp %>%
   labs(x = "Year", y = "GDP ($trillion)") +
   theme(legend.key = element_rect(fill = "transparent"))
 
-ggplotly(g) %>% layout(xaxis = list(title = list(font = list(size = 16)), tickfont = list(size = 14)),
-                       yaxis = list(title = list(font = list(size = 16)), tickfont = list(size = 14)),
-                       legend = list(x = 1.02, y = 0.5, font = list(size = 14)))
+as_plotly(g)
 ```
 
 ## GDP growth
 
 ```{r}
 if (thishour == 0) {
-  download.file("https://api.worldbank.org/v2/en/indicator/NY.GDP.MKTP.KD.ZG?downloadformat=csv", destfile = "gdp_growth.zip", mode = "wb")
-  unzip("gdp_growth.zip", overwrite = T, exdir = "gdp_growth")
-  
-  download.file("https://api.worldbank.org/v2/en/indicator/FP.CPI.TOTL.ZG?downloadformat=csv", destfile = "inflation.zip", mode = "wb")
-  unzip("inflation.zip", overwrite = T, exdir = "inflation")
+  download_worldbank("NY.GDP.MKTP.KD.ZG", "gdp_growth")
+  download_worldbank("FP.CPI.TOTL.ZG", "inflation")
 }
 ```
 
 ```{r}
-gdp_growth_csv = unzip("gdp_growth.zip", list = T) %>% pull(Name) %>% str_subset("^(?!Metadata)")
-gdp_growth = read_csv(file.path("gdp_growth", gdp_growth_csv), skip = 4, col_names = T)
-
-gdp_growth %<>% mutate(`Country Name` = str_replace_all(`Country Name`, c("Russian Federation" = "Russia",
-                                                                          "Korea, Rep." = "South Korea",
-                                                                          "Korea, Dem. People's Rep." = "North Korea"))) %>%
-  select(-c(`Country Code`, `Indicator Name`, `Indicator Code`)) %>% 
-  pivot_longer(-`Country Name`, names_to = "Year", values_to = "Annual GDP growth") %>%
-  mutate(`Annual GDP growth` = `Annual GDP growth`/100, Year = as.numeric(Year)) %>%
-  filter(!is.na(`Annual GDP growth`) & Year >= (thisyear - 30) & `Country Name` %in% country_ranking) %>%
-  mutate(`Country Name` = factor(`Country Name`, levels = country_ranking)) %>%
-  rename(Country = "Country Name")
+gdp_growth = worldbank_indicator("gdp_growth", "Annual GDP growth", country_ranking, scale = 100)
 ```
 
 ```{r, fig.width = 7, fig.height = 6, fig.cap = str_c("Annual GDP growth over the last 30 years of ", length(unique(gdp_growth$Country)), " major countries")}
@@ -70,26 +43,13 @@ g = gdp_growth %>%
   scale_color_manual(values = line_color[1:length(unique(gdp_growth$Country))], guide = guide_legend(title = NULL)) +
   theme(legend.key = element_rect(fill = "transparent"))
 
-ggplotly(g) %>% layout(xaxis = list(title = list(font = list(size = 16)), tickfont = list(size = 14)),
-                       yaxis = list(title = list(font = list(size = 16)), tickfont = list(size = 14)),
-                       legend = list(x = 1.02, y = 0.5, font = list(size = 14)))
+as_plotly(g)
 ```
 
 ## Inflation {#inflation}
 
 ```{r}
-inflation_csv = unzip("inflation.zip", list = T) %>% pull(Name) %>% str_subset("^(?!Metadata)")
-inflation = read_csv(file.path("inflation", inflation_csv), skip = 4, col_names = T)
-
-inflation %<>% mutate(`Country Name` = str_replace_all(`Country Name`, c("Russian Federation" = "Russia",
-                                                                          "Korea, Rep." = "South Korea",
-                                                                          "Korea, Dem. People's Rep." = "North Korea"))) %>%
-  select(-c(`Country Code`, `Indicator Name`, `Indicator Code`)) %>% 
-  pivot_longer(-`Country Name`, names_to = "Year", values_to = "Annual inflation") %>%
-  mutate(`Annual inflation` = `Annual inflation`/100, Year = as.numeric(Year)) %>%
-  filter(!is.na(`Annual inflation`) & Year >= (thisyear - 30) & `Country Name` %in% country_ranking) %>%
-  mutate(`Country Name` = factor(`Country Name`, levels = country_ranking)) %>%
-  rename(Country = "Country Name")
+inflation = worldbank_indicator("inflation", "Annual inflation", country_ranking, scale = 100)
 ```
 
 ```{r, fig.width = 7, fig.height = 6, fig.cap = str_c("Annual inflation over the last 30 years of ", length(unique(inflation$Country)), " major countries")}
@@ -102,25 +62,19 @@ g = inflation %>%
   coord_cartesian(ylim = c(min(inflation$`Annual inflation`), 0.25)) +
   theme(legend.key = element_rect(fill = "transparent"))
 
-ggplotly(g) %>% layout(xaxis = list(title = list(font = list(size = 16)), tickfont = list(size = 14)),
-                       yaxis = list(title = list(font = list(size = 16)), tickfont = list(size = 14)),
-                       legend = list(x = 1.02, y = 0.5, font = list(size = 14)))
+as_plotly(g)
 ```
 
 ## OECD Composite Leading Indicators
 
 ```{r}
-USA = read_csv(str_c("https://fred.stlouisfed.org/graph/fredgraph.csv?id=", "USALORSGPNOSTSAM", "&cosd=", fiveyearsago, "&coed=", today(),
-                              "&fq=Monthly&vintage_date=", today(), "&revision_date=", today(), "&nd=", fiveyearsago), col_names = T)
+USA = read_fred("USALORSGPNOSTSAM", from = fiveyearsago)
 
-China = read_csv(str_c("https://fred.stlouisfed.org/graph/fredgraph.csv?id=", "CHNLORSGPNOSTSAM", "&cosd=", fiveyearsago, "&coed=", today(),
-                              "&fq=Monthly&vintage_date=", today(), "&revision_date=", today(), "&nd=", fiveyearsago), col_names = T)
+China = read_fred("CHNLORSGPNOSTSAM", from = fiveyearsago)
 
-Euro = read_csv(str_c("https://fred.stlouisfed.org/graph/fredgraph.csv?id=", "EA19LORSGPNOSTSAM", "&cosd=", fiveyearsago, "&coed=", today(),
-                              "&fq=Monthly&vintage_date=", today(), "&revision_date=", today(), "&nd=", fiveyearsago), col_names = T)
+Euro = read_fred("EA19LORSGPNOSTSAM", from = fiveyearsago)
 
-Korea = read_csv(str_c("https://fred.stlouisfed.org/graph/fredgraph.csv?id=", "KORLOLITONOSTSAM", "&cosd=", fiveyearsago, "&coed=", today(),
-                              "&fq=Monthly&vintage_date=", today(), "&revision_date=", today(), "&nd=", fiveyearsago), col_names = T)
+Korea = read_fred("KORLOLITONOSTSAM", from = fiveyearsago)
 
 relabelCLI = function(symbol) c(USALORSGPNOSTSAM = "USA", 
                                 CHNLORSGPNOSTSAM = "China", 

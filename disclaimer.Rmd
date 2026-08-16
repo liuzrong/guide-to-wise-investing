@@ -5,8 +5,7 @@ confident_return = 0.05
 marr = 0.2 # minimum acceptable rate of return
 per_no_growth = 7
 
-AAA_return = read_csv(str_c("https://fred.stlouisfed.org/graph/fredgraph.csv?id=", "DAAA", "&cosd=", monthago, "&coed=", today(),
-                            "&fq=Daily&fam=avg&vintage_date=", today(), "&revision_date=", today(), "&nd=", monthago), col_names = T) %>% 
+AAA_return = read_fred("DAAA", from = monthago, fq = "Daily", fam = "avg") %>% 
   mutate(DAAA = as.numeric(DAAA)) %>%
   filter(!is.na(DAAA)) %>%
   pull(DAAA) %>%
@@ -17,7 +16,7 @@ AAA_return = read_csv(str_c("https://fred.stlouisfed.org/graph/fredgraph.csv?id=
 drive_auth(email = T, scopes = "https://www.googleapis.com/auth/drive")
 gs4_auth(token = drive_token(), scopes = "https://www.googleapis.com/auth/drive")
 
-company = drive_get("Investment/Valuation") %>% read_sheet(sheet = "Company") %>%
+company = read_gsheet("Investment/Valuation", "Company") %>%
   mutate(Yahoo = Ticker %>% convert_ticker) %>%
   relocate(Yahoo, .after = Ticker)
 
@@ -209,9 +208,9 @@ if (thishour == 0) {
 ```
 
 ```{r}
-portfolio = drive_get("Investment/Investment") %>% read_sheet(sheet = "Portfolio")
+portfolio = read_gsheet("Investment/Investment", "Portfolio")
 
-allocation = drive_get("Investment/Investment") %>% read_sheet(sheet = "Asset allocation")
+allocation = read_gsheet("Investment/Investment", "Asset allocation")
 
 class_level = c("Stock", "REIT", "Commodity", "Gold", "Bond", "Cash")
 

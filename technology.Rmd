@@ -5,68 +5,26 @@
 ```{r}
 fromdate = today() - 365.25 * 5
 todate = today()
-
-fromyear = fromdate %>% strftime("%Y")
-frommonth = fromdate %>% strftime("%m")
-
-toyear = todate %>% strftime("%Y")
-tomonth = todate %>% strftime("%m")
 ```
 
 ```{r}
 if (thishour == 0) {
-   machine = c("Desktop", "Mobile", "Tablet")
+   statistics = list(
+      list(category = "OS", path = "os-market-share", stat_hidden = "os_combined", stat = "Operating%20System",
+           machine = c("Desktop", "Mobile", "Tablet")),
+      list(category = "Browser", path = "browser-market-share", stat_hidden = "browser", stat = "Browser",
+           machine = c("Desktop", "Mobile", "Tablet")),
+      list(category = "Search", path = "search-engine-market-share", stat_hidden = "search_engine", stat = "Search%20Engine",
+           machine = c("Desktop", "Mobile", "Tablet")),
+      list(category = "SNS", path = "social-media-stats", stat_hidden = "social_media", stat = "Social%20Media",
+           machine = c("Desktop", "Mobile", "Tablet")),
+      list(category = "Device", path = "vendor-market-share", stat_hidden = "vendor", stat = "Device%20Vendor",
+           machine = c("Mobile", "Tablet", "Console")))
    
-   for (x in machine) {
-      URL = str_c("https://gs.statcounter.com/", "os-market-share/", 
-                  str_to_lower(x), "/worldwide/chart.php?device=", x, "&device_hidden=", str_to_lower(x), 
-                  "&statType_hidden=os_combined&region_hidden=ww&granularity=monthly&statType=Operating%20System&region=Worldwide",
-                  "&fromInt=", fromyear, frommonth, "&toInt=", toyear, tomonth, 
-                  "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
-                  "&csv=1")
-      
-      download.file(URL, str_c("OS_", x, ".csv"))
-      
-      URL = str_c("https://gs.statcounter.com/", "browser-market-share/", 
-                  str_to_lower(x), "/worldwide/chart.php?device=", x, "&device_hidden=", str_to_lower(x),
-                  "&statType_hidden=browser&region_hidden=ww&granularity=monthly&statType=Browser&region=Worldwide",
-                  "&fromInt=", fromyear, frommonth, "&toInt=", toyear, tomonth, 
-                  "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
-                  "&csv=1")
-      
-      download.file(URL, str_c("Browser_", x, ".csv"))
-      
-      URL = str_c("https://gs.statcounter.com/", "search-engine-market-share/", 
-                  str_to_lower(x), "/worldwide/chart.php?device=", x, "&device_hidden=", str_to_lower(x), 
-                  "&statType_hidden=search_engine&region_hidden=ww&granularity=monthly&statType=Search%20Engine&region=Worldwide",
-                  "&fromInt=", fromyear, frommonth, "&toInt=", toyear, tomonth, 
-                  "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
-                  "&csv=1")
-      
-      download.file(URL, str_c("Search_", x, ".csv"))
-      
-      URL = str_c("https://gs.statcounter.com/", "social-media-stats/", 
-                  str_to_lower(x), "/worldwide/chart.php?device=", x, "&device_hidden=", str_to_lower(x),
-                  "&statType_hidden=social_media&region_hidden=ww&granularity=monthly&statType=Social%20Media&region=Worldwide",
-                  "&fromInt=", fromyear, frommonth, "&toInt=", toyear, tomonth,
-                  "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
-                  "&csv=1")
-      
-      download.file(URL, str_c("SNS_", x, ".csv"))
-   }
-   
-   machine = c("Mobile", "Tablet", "Console")
-   
-   for (x in machine) {
-      URL = str_c("https://gs.statcounter.com/", "vendor-market-share/", 
-                  str_to_lower(x), "/worldwide/chart.php?device=", x, "&device_hidden=", str_to_lower(x),
-                  "&statType_hidden=vendor&region_hidden=ww&granularity=monthly&statType=Device%20Vendor&region=Worldwide",
-                  "&fromInt=", fromyear, frommonth, "&toInt=", toyear, tomonth, 
-                  "&fromMonthYear=", fromyear, "-", frommonth, "&toMonthYear=", toyear, "-", tomonth, 
-                  "&csv=1")
-      
-      download.file(URL, str_c("Device_", x, ".csv"))
-   }
+   walk(statistics, function(s) {
+      walk(s$machine, ~download.file(statcounter_url(s$path, s$stat_hidden, s$stat, ., from = fromdate, to = todate),
+                                     str_c(s$category, "_", ., ".csv")))
+   })
 }
 
 read_stat = function(machine, category) {
